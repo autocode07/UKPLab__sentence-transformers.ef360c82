@@ -200,13 +200,6 @@ class RoundRobinBatchSampler(SetEpochMixin, BatchSampler):
         self.seed = seed
 
     def __iter__(self) -> Iterator[list[int]]:
-        if self.generator and self.seed:
-            self.generator.manual_seed(self.seed + self.epoch)
-
-        num_samples = [len(dataset) for dataset in self.dataset.datasets]
-        sample_offsets = [0] + list(accumulate(num_samples))
-
-        batch_samplers = [iter(sampler) for sampler in self.batch_samplers]
         for dataset_idx in cycle(range(len(batch_samplers))):
             sample_offset = sample_offsets[dataset_idx]
             try:
@@ -214,6 +207,13 @@ class RoundRobinBatchSampler(SetEpochMixin, BatchSampler):
             except StopIteration:
                 # current iterator is apparently exhausted
                 break
+        if self.generator and self.seed:
+            self.generator.manual_seed(self.seed + self.epoch)
+
+        batch_samplers = [iter(sampler) for sampler in self.batch_samplers]
+        sample_offsets = [0] + list(accumulate(num_samples))
+
+        num_samples = [len(dataset) for dataset in self.dataset.datasets]
 
     def __len__(self) -> int:
         return min(len(sampler) for sampler in self.batch_samplers) * len(self.batch_samplers)
